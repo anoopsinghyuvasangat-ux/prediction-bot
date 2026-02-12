@@ -1,10 +1,14 @@
 import requests
 import random
 import asyncio
+import os
 from telegram import Bot
+from telegram.error import TelegramError
+from datetime import datetime
 
-BOT_TOKEN = "8229598243:AAE6LA3Ej_n3Qdwl-ibvy40Wt5hKHtcYOws"
-CHANNEL_ID = "@RAJAGAMEVIPPREDICTION9"
+# Environment variables
+BOT_TOKEN = os.environ.get('BOT_TOKEN')
+CHANNEL_ID = os.environ.get('CHANNEL_ID')
 API_URL = "https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json"
 
 bot = Bot(token=BOT_TOKEN)
@@ -14,11 +18,15 @@ def fetch_data():
     try:
         res = requests.get(API_URL, timeout=10)
         return res.json()['data']['list']
-    except:
+    except Exception as e:
+        print(f"API Error: {e}")
         return []
 
 def get_prediction():
     data = fetch_data()
+    if not data:
+        return "BIG", [0,1], "123456", "123455"
+    
     latest = data[0]
     current = latest['issueNumber']
     next_period = str(int(current) + 1)
@@ -52,11 +60,15 @@ def check_win_loss(period, prediction, opposite_nums):
 
 async def auto_predict():
     global last_period
+    print("🤖 Bot Started... Railway par 24x7 chal raha hai!")
+    print(f"📢 Channel: {CHANNEL_ID}")
+    
     while True:
         try:
             pred, opp, next_per, current = get_prediction()
             
             if last_period != current:
+                # Send prediction
                 msg = f"""
 ━━━━━━━━━━━━━━━━━━━━━
 🎯 PREDICTION
@@ -64,13 +76,17 @@ async def auto_predict():
 📊 PERIOD: {next_per}
 📌 SIZE: {pred}
 🎲 NUMS: {opp[0]} & {opp[1]}
+⏰ TIME: {datetime.now().strftime('%H:%M:%S')}
 ━━━━━━━━━━━━━━━━━━━━━"""
                 await bot.send_message(CHANNEL_ID, msg)
+                print(f"✅ Prediction sent for period {next_per}")
                 last_period = current
                 
+                # Wait 60 seconds for result
                 await asyncio.sleep(60)
-                num, size, result = check_win_loss(next_per, pred, opp)
                 
+                # Check result
+                num, size, result = check_win_loss(next_per, pred, opp)
                 if num:
                     res_msg = f"""
 ━━━━━━━━━━━━━━━━━━━━━
@@ -79,17 +95,27 @@ async def auto_predict():
 📌 PERIOD: {next_per}
 🎲 NUMBER: {num} ({size})
 📌 PRED: {pred}
+🎯 OPP NUMS: {opp[0]} & {opp[1]}
 ━━━━━━━━━━━━━━━━━━━━━
 {result}
 ━━━━━━━━━━━━━━━━━━━━━"""
                     await bot.send_message(CHANNEL_ID, res_msg)
+                    print(f"✅ Result sent for period {next_per} - {result}")
             
             await asyncio.sleep(5)
-        except:
-            await asyncio.sleep(5)
+            
+        except TelegramError as e:
+            print(f"❌ Telegram Error: {e}")
+            await asyncio.sleep(10)
+        except Exception as e:
+            print(f"❌ Error: {e}")
+            await asyncio.sleep(10)
 
 async def main():
-    print("🤖 Bot Started...")
+    print("🚀 Starting prediction bot...")
+    if not BOT_TOKEN or not CHANNEL_ID:
+        print("❌ Error: BOT_TOKEN or CHANNEL_ID not set!")
+        return
     await auto_predict()
 
 if __name__ == "__main__":
